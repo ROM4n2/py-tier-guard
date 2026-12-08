@@ -1,5 +1,10 @@
 # py-tier-guard
 
+[![CI](https://github.com/ROM4n2/py-tier-guard/actions/workflows/ci.yml/badge.svg)](https://github.com/ROM4n2/py-tier-guard/actions/workflows/ci.yml)
+[![PyPI version](https://img.shields.io/pypi/v/py-tier-guard)](https://pypi.org/project/py-tier-guard/)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](https://www.python.org/downloads/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
 A zero-dependency, pure-stdlib AST import-closure auditor, cross-module symbol-drift checker, and tiered budget-enforced test runner for Python (`>=3.11`).
 
 ## Why `py-tier-guard`?
@@ -19,6 +24,8 @@ Fast PR checks and heavy scientific/integration suites often share one repositor
   - **Hard imports** (module-level / class-level): fail if an undeclared third-party package is reachable through any chain of local imports.
   - **Lazy imports** (function/method body): surfaced as warnings with full leak chains, or promoted to failures via `--strict-lazy`.
   - **Optional imports** (`try ... except ImportError / ModuleNotFoundError / Exception` or `if TYPE_CHECKING:`): safely ignored.
+
+  > **Why `except Exception:` is treated as `OPTIONAL`:** Native and binary extensions (especially on Windows) can fail at import time with `OSError` or `RuntimeError` rather than `ImportError`. Keep guarded `try` blocks as narrow as possible so required dependencies are not accidentally hidden inside a broad `except Exception:` handler.
 - **Static + dynamic distribution alias engine**: ships a built-in fallback table (`cv2 -> opencv-python`, `PIL -> pillow`, `fitz -> pymupdf`, `sklearn -> scikit-learn`, `yaml -> pyyaml`, `bs4 -> beautifulsoup4`, etc.) so lightweight CI jobs can audit uninstalled heavy packages, layered with `importlib.metadata.packages_distributions()` and `[tool.py-tier-guard.dist_aliases]` overrides with PEP 503 normalization.
 - **Cross-module symbol verification**: checks `from local_pkg import sym` against target AST definitions, `__all__`, re-exports, relative imports, and submodules.
 - **Tiered, change-aware, budget-enforced runner**:
@@ -30,10 +37,24 @@ Fast PR checks and heavy scientific/integration suites often share one repositor
 
 ## Installation
 
+Run once without installing using `uvx`:
+
 ```bash
-pip install py-tier-guard
-# or with uv:
+uvx py-tier-guard --help
+```
+
+Or add to a project / environment:
+
+```bash
 uv add --dev py-tier-guard
+# or with pip:
+pip install py-tier-guard
+```
+
+Alternatively, install directly from source:
+
+```bash
+pip install git+https://github.com/ROM4n2/py-tier-guard.git
 ```
 
 ## Quick Start
