@@ -196,12 +196,10 @@ def _print_audit_report(report: AuditReport) -> None:
 def _cmd_check_imports(args: argparse.Namespace) -> int:
     root = args.root.resolve()
     config = load_config(root, args.config)
-    all_tests = discover_tests(root, config)
-    entry_modules = [(t.module, t.path) for t in all_tests] if args.all else None
+    target_tier = "all" if args.all else args.tier
     report = audit_imports(
         config,
-        tier=args.tier,
-        entry_modules=entry_modules,
+        tier=target_tier,
         strict_lazy=args.strict_lazy,
         check_symbols=not args.no_symbol_check,
     )

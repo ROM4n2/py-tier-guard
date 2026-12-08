@@ -166,3 +166,39 @@ def test_self_repo_has_zero_third_party_runtime_imports() -> None:
         use_installed_dists=False,
     )
     assert report.ok, report.to_dict()
+
+
+def test_audit_all_tiers_uses_per_tier_allowed_dists(tmp_path: Path) -> None:
+    from py_tier_guard.config import load_config
+
+    _write(
+        tmp_path / "pyproject.toml",
+        """
+[project]
+name = "multi-tier"
+version = "0.1.0"
+dependencies = ["scipy>=1.10"]
+
+[tool.py-tier-guard]
+local_roots = ["src", "tests"]
+test_roots = ["tests"]
+
+[tool.py-tier-guard.tiers.fast]
+allowed_dists = ["numpy"]
+""",
+    )
+    _write(tmp_path / "tests" / "test_fast.py", "import numpy\n")
+    _write(tmp_path / "tests" / "test_heavy.py", 'TEST_TIER = "heavy"\nimport scipy\n')
+
+    cfg = load_config(tmp_path)
+    report_ok = audit_imports(cfg, tier="all", use_installed_dists=False)
+    assert report_ok.ok
+    assert set(report_ok.audited_modules) == {"tests.test_fast", "tests.test_heavy"}
+    assert set(report_ok.allowed_distributions) == {"numpy", "scipy"}
+
+    # Putting scipy into fast tier must still fail under tier="all".
+    _write(tmp_path / "tests" / "test_fast.py", "import scipy\n")
+    report_fail = audit_imports(cfg, tier="all", use_installed_dists=False)
+    assert not report_fail.ok
+    assert len(report_fail.hard_violations) == 1
+    assert report_fail.hard_violations[0].entry_module == "tests.test_fast"

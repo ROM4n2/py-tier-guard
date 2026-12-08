@@ -908,35 +908,45 @@ def audit_imports(
 ) -> AuditReport:
     """Audit transitive import closure for ``tier`` and cross-module symbol integrity."""
     target_tier = tier or config.default_tier
-    allowed_dists = resolve_tier_allowed_dists(config, target_tier)
     resolver = LocalModuleResolver(config.root, config)
     index = ModuleIndex(resolver)
     alias_resolver = AliasResolver(config.dist_aliases, use_installed=use_installed_dists)
 
+    allowed_by_tier: dict[str, set[str]] = {}
     if entry_modules is None:
         from .runner import discover_tests
 
         discovered = discover_tests(config.root, config)
-        entries = [(t.module, t.path) for t in discovered if t.tier == target_tier]
+        if target_tier == "all" and "all" not in config.tiers:
+            entry_specs = [(t.module, t.path, t.tier) for t in discovered]
+        else:
+            entry_specs = [(t.module, t.path, target_tier) for t in discovered if t.tier == target_tier]
     else:
-        entries = list(entry_modules)
+        entry_specs = [(mod_name, mod_path, target_tier) for mod_name, mod_path in entry_modules]
 
     parse_errors_map: dict[str, ParseFailure] = {}
     hard_violations: list[DependencyViolation] = []
     lazy_warnings: list[DependencyViolation] = []
 
-    for mod_name, mod_path in entries:
+    for mod_name, mod_path, mod_tier in entry_specs:
+        if mod_tier not in allowed_by_tier:
+            allowed_by_tier[mod_tier] = resolve_tier_allowed_dists(config, mod_tier)
         hard, lazy = _audit_entry_closure(
             mod_name,
             mod_path,
             resolver,
             index,
             alias_resolver,
-            allowed_dists,
+            allowed_by_tier[mod_tier],
             parse_errors_map,
         )
         hard_violations.extend(hard)
         lazy_warnings.extend(lazy)
+
+    if allowed_by_tier:
+        union_allowed: set[str] = set().union(*allowed_by_tier.values())
+    else:
+        union_allowed = resolve_tier_allowed_dists(config, target_tier) if target_tier != "all" else set()
 
     symbol_violations: list[SymbolViolation] = []
     if check_symbols:
@@ -945,8 +955,8 @@ def audit_imports(
     return AuditReport(
         tier=target_tier,
         strict_lazy=strict_lazy,
-        audited_modules=tuple(mod for mod, _ in entries),
-        allowed_distributions=tuple(sorted(allowed_dists)),
+        audited_modules=tuple(mod for mod, _, _ in entry_specs),
+        allowed_distributions=tuple(sorted(union_allowed)),
         hard_violations=tuple(hard_violations),
         lazy_warnings=tuple(lazy_warnings),
         symbol_violations=tuple(symbol_violations),

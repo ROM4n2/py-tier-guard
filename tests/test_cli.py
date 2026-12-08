@@ -87,6 +87,34 @@ def test_cli_check_imports_fails_on_leak(tmp_path: Path, capsys) -> None:
     assert json.loads(capsys.readouterr().out)["ok"] is True
 
 
+def test_cli_check_imports_all_respects_per_tier_dists(tmp_path: Path, capsys) -> None:
+    _write(
+        tmp_path / "pyproject.toml",
+        """
+[project]
+name = "sample-all"
+version = "0.1.0"
+dependencies = ["scipy>=1.10"]
+
+[tool.py-tier-guard]
+local_roots = ["src", "tests"]
+test_roots = ["tests"]
+
+[tool.py-tier-guard.tiers.fast]
+allowed_dists = ["pytest"]
+""",
+    )
+    _write(tmp_path / "tests" / "test_fast.py", "import pytest\n")
+    _write(tmp_path / "tests" / "test_heavy.py", 'TEST_TIER = "heavy"\nimport scipy\n')
+
+    rc = main(["check-imports", "--root", str(tmp_path), "--all", "--json"])
+    assert rc == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["ok"] is True
+    assert payload["tier"] == "all"
+    assert set(payload["audited_modules"]) == {"tests.test_fast", "tests.test_heavy"}
+
+
 def test_python_module_entrypoint() -> None:
     res = subprocess.run(
         [sys.executable, "-m", "py_tier_guard", "--version"],

@@ -33,6 +33,11 @@ classifiers = [
   "Topic :: Software Development :: Testing",
 ]
 
+[project.urls]
+Homepage = "https://github.com/ROM4n2/py-tier-guard"
+Repository = "https://github.com/ROM4n2/py-tier-guard"
+Issues = "https://github.com/ROM4n2/py-tier-guard/issues"
+
 [project.scripts]
 py-tier-guard = "py_tier_guard.cli:main"
 
