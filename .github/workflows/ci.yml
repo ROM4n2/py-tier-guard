@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  verify:
+    name: Test & Self-Audit (${{ matrix.os }}, Python ${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Verify LF line endings
+        shell: bash
+        run: |
+          python -B -c '
+          import subprocess, sys
+          from pathlib import Path
+          files = subprocess.check_output(["git", "ls-files", "-z"]).split(b"\x00")
+          bad = [f.decode("utf-8") for f in files if f and Path(f.decode("utf-8")).is_file() and b"\r\n" in Path(f.decode("utf-8")).read_bytes()]
+          if bad:
+              print("CRLF detected in tracked files:", bad, file=sys.stderr)
+              sys.exit(1)
+          print("All tracked files use LF.")
+          '
+      - name: Install package with dev dependencies
+        run: python -m pip install --upgrade pip && python -m pip install -e . pytest
+      - name: Run self import-integrity gate
+        run: py-tier-guard check-imports --strict-lazy
+      - name: Run pytest suite
+        run: pytest -v
+      - name: Run fast-tier budget check via py-tier-guard
+        run: py-tier-guard run --tier fast --enforce-budget --workers 2

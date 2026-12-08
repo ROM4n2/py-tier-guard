@@ -1,0 +1,59 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "py-tier-guard"
+version = "0.1.0"
+description = "Zero-dependency AST transitive dependency-closure auditor, symbol-drift checker, and tiered budget-enforced test runner."
+readme = "README.md"
+license = { file = "LICENSE" }
+authors = [{ name = "Haoyu Xi" }]
+requires-python = ">=3.11"
+dependencies = []
+keywords = [
+  "ast",
+  "ci",
+  "dependency-audit",
+  "import-lint",
+  "pytest",
+  "testing",
+  "unittest",
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Software Development :: Quality Assurance",
+  "Topic :: Software Development :: Testing",
+]
+
+[project.scripts]
+py-tier-guard = "py_tier_guard.cli:main"
+
+[dependency-groups]
+dev = [
+  "pytest>=8.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/py_tier_guard"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.py-tier-guard]
+local_roots = ["src", "tests"]
+test_roots = ["tests"]
+default_tier = "fast"
+runner = "pytest"
+budget_seconds = 15.0
+soft_warn_seconds = 5.0
+
+[tool.py-tier-guard.tiers.fast]
+allowed_dists = ["pytest"]
